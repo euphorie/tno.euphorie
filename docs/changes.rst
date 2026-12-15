@@ -1,7 +1,7 @@
 Changelog
 =========
 
-14.0.0 (unreleased)
+14.0.0 (2026-12-15)
 -------------------
 
 - Support SQLAlchemy 2.1.

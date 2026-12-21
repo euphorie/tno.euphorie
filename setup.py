@@ -35,7 +35,7 @@ setup(
     include_package_data=True,
     zip_safe=False,
     install_requires=[
-        "Euphorie >=12.0.0",
+        "Euphorie >=21.1.0",
         "NuPlone >=2.0.0",
         "Pillow",
         "alembic",

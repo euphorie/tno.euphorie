@@ -8,11 +8,13 @@ from euphorie.client.browser import session
 from euphorie.content.interfaces import ICustomRisksModule
 from euphorie.content.profilequestion import IProfileQuestion
 from plone.memoize.view import memoize
+from sqlalchemy import orm
 from sqlalchemy import select
 from sqlalchemy import sql
 from z3c.saconfig import Session
 from zope.i18n import translate
 from zope.i18nmessageid import MessageFactory
+
 
 PloneLocalesFactory = MessageFactory("plonelocales")
 
@@ -47,6 +49,32 @@ class Start(session.Start):
 
 class MeasuresOverview(session.MeasuresOverview):
     """Implements the "Overview of Measures" report, see #10967"""
+
+    def _measures_statement(self):
+        """Build the query for the current session's measures overview.
+
+        Select module, risk and action plan rows for present or top-five
+        risks outside skipped modules. The caller applies the date filters.
+        """
+        # Module and Risk both map to tree. Correlate skipped parents with
+        # the risk explicitly so a skipped module also hides its own measures.
+        risk = orm.aliased(model.Risk, flat=True)
+        return (
+            select(model.Module, risk, model.ActionPlan)
+            .select_from(model.Module)
+            .join(risk, risk.parent_id == model.Module.id)
+            .join(model.ActionPlan, model.ActionPlan.risk_id == risk.id)
+            .where(
+                model.Module.session == self.session,
+                model.Module.profile_index > -1,
+                sql.not_(model.skipped_parents_filter(risk)),
+                sql.or_(risk.identification == "no", risk.risk_type == "top5"),
+            )
+            .order_by(
+                sql.case({"high": 0, "medium": 1}, value=risk.priority, else_=2),
+                risk.path,
+            )
+        )
 
     def update(self):
         super(MeasuresOverview, self).update()
@@ -99,32 +127,9 @@ class MeasuresOverview(session.MeasuresOverview):
             for month in self.months
         ]
 
-        statement = (
-            select(model.Module, model.Risk, model.ActionPlan)
-            .select_from(model.Module)
-            .where(
-                sql.and_(
-                    model.Module.session == self.session,
-                    model.Module.profile_index > -1,
-                )
-            )
-            .where(sql.not_(model.SKIPPED_PARENTS))
-            .where(
-                sql.or_(
-                    model.MODULE_WITH_RISK_OR_TOP5_FILTER,
-                    model.RISK_PRESENT_OR_TOP5_FILTER,
-                )
-            )
-            .join(model.Risk, model.Risk.parent_id == model.Module.id)
-            .join(model.ActionPlan, model.ActionPlan.risk_id == model.Risk.id)
-            .order_by(
-                sql.case({"high": 0, "medium": 1}, value=model.Risk.priority, else_=2),
-                model.Risk.path,
-            )
-        )
         measures = [
             t
-            for t in Session.execute(statement).all()
+            for t in Session.execute(self._measures_statement()).all()
             if (
                 (
                     (

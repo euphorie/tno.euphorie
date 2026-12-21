@@ -4,7 +4,8 @@ Changelog
 14.0.1 (unreleased)
 -------------------
 
-- Nothing changed yet.
+- Fix the overview of measures and its PDF export with SQLAlchemy 2.1.
+  [ale-rt]
 
 
 14.0.0 (2026-12-15)

@@ -3,7 +3,7 @@ from setuptools import setup
 import os
 
 
-version = "14.0.1"
+version = "14.0.2.dev0"
 
 setup(
     name="tno.euphorie",
